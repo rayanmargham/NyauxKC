@@ -10,7 +10,7 @@ use crate::{
     arch::{
         Arch, Processor,
         x86_64::{gdt::ap_gdt_init, idt::idt_load},
-    },
+    }, memory::vmm::vmm_ap_init,
 };
 #[cfg(target_arch = "x86_64")]
 use crate::{
@@ -252,10 +252,12 @@ impl Arch for Processor {
     }
 }
 pub unsafe extern "C" fn ap_init(info: &MpInfo) -> ! {
+    vmm_ap_init();
     let g = cpu_local::new(false);
 
     let gtab = unsafe { (*g).gdt.as_ref().unwrap() };
     ap_gdt_init(gtab);
+    // Processor::set_interrupt_stack(unsafe {(*g).interrupt_stack});
     idt_load();
 
     status!("cpu {}", info.processor_id);

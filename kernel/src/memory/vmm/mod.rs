@@ -2,11 +2,7 @@ use alloc::vec::Vec;
 use bitflags::bitflags;
 
 use crate::{
-    HHDM_REQUEST, align_up,
-    arch::{Arch, Processor},
-    memory::slab::{slab_alloc, slab_dealloc},
-    println,
-    util::Once,
+    HHDM_REQUEST, align_up, arch::{Arch, Processor}, early_init_pagemap, memory::slab::{slab_alloc, slab_dealloc}, println, util::Once,
 };
 
 bitflags! {
@@ -211,4 +207,7 @@ pub fn vmm_init() {
             uhead: None,
         })
     }
+}
+pub fn vmm_ap_init() {
+    early_init_pagemap!().switch_to_pagemap();
 }

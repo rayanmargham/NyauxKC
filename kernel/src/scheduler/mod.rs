@@ -71,7 +71,6 @@ pub fn sched_yield<T: ArchContext>(cpuframe: &mut T) {
     if cpu.cur_thread.is_some() {
         let mut old_thr: Option<Arc<thread>> = None;
         core::mem::swap(&mut old_thr, &mut cpu.cur_thread);
-        // THIS IS SOME BULLSHITTT but to get around the borrow check clanker told me this is what i should do so fuck it
         let a = old_thr.as_ref().unwrap().clone();
         oldregs = Some(a);
         cpu.run_queue.push_back(old_thr.unwrap()).unwrap();
@@ -96,25 +95,37 @@ loop {
                 core::hint::spin_loop();
             }
 }
+extern "C" fn test() {
+    loop {
+    println!("hey!");
+    core::hint::spin_loop();
+    }
+}
 pub fn sched_init() {
     println!("starting sched");
     schedlock.call_once(|| SpinLock::new());
     let new_loc = get_cpu_local!();
+    if new_loc.is_null() {
+        panic!("stop EVERYTHING");
+    }
+    println!(" PLEASEE 0x{:p}", unsafe {(*new_loc).interrupt_stack});
+    // Processor::set_interrupt_stack(unsafe {(*new_loc).interrupt_stack}).unwrap();
 
-    Processor::set_interrupt_stack(unsafe {(*new_loc).interrupt_stack}).unwrap();
-
+    println!("still here");
     let idle = thread::new(
         useless as usize,
-        10,
+        1,
         false
     )
     .unwrap();
     unsafe {
         (*new_loc).run_queue.push_back(Arc::new(
 
-            thread::new(kentry as usize, 1, false).unwrap()
+            thread::new(kentry as usize, 10, false).unwrap()
         )).unwrap();
+
         (*new_loc).idle_thread = Some(Arc::new(idle ));
+
     }
     Processor::set_timer_ms(10);
     Processor::enable_interrupts();

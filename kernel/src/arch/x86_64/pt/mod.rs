@@ -369,6 +369,10 @@ impl Pagemap {
         let yo = self.archpt();
         yo.map4kib(va as u64, pa as u64, PT::from_vmmflags(flags)).unwrap();
     }
+    pub fn switch_to_pagemap(&self) {
+        let o = self.archpt();
+        write_cr3(o.0.expose_provenance() as u64);
+    }
 }
 pub fn pt_init() -> (usize, usize) {
     let kernel_size = align_up(addr_of!(KERNEL_END) as u64 - addr_of!(KERNEL_START) as u64, Processor::PAGE_SIZE as u64) as usize;
