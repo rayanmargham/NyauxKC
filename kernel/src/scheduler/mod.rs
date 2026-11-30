@@ -1,3 +1,4 @@
+use core::cell::UnsafeCell;
 use core::ptr::null_mut;
 
 use crate::arch::{ArchContext, N_CPUREGS, cpu_local};
@@ -15,7 +16,7 @@ use crate::{HHDM_REQUEST, hcf, kentry, println};
 use alloc::{boxed::Box, sync::Arc};
 pub struct thread {
     stack_ptr: *mut (),
-    pub cpucontext: [usize; N_CPUREGS],
+    pub cpucontext: UnsafeCell<[usize; N_CPUREGS]>,
     timeslice_in_ms: usize,
     next: InvasiveListNode,
 }
@@ -34,7 +35,7 @@ impl thread {
         
         Ok(thread {
             stack_ptr: stack_pt,
-            cpucontext: cpuctx,
+            cpucontext: cpuctx.into(),
             timeslice_in_ms: timeslice,
             next: InvasiveListNode::new(),
 
@@ -73,18 +74,20 @@ pub fn sched_yield<T: ArchContext>(cpuframe: &mut T) {
         core::mem::swap(&mut old_thr, &mut cpu.cur_thread);
         let a = old_thr.as_ref().unwrap().clone();
         oldregs = Some(a);
+        // make sure its not the idle thread
+        if !cpu.idle_thread.as_ref().is_some_and(|i| Arc::ptr_eq(i, old_thr.as_ref().unwrap())) {
+
         cpu.run_queue.push_back(old_thr.unwrap()).unwrap();
+        }
     }
     let next = match cpu.run_queue.pop_front() {
         Some(thr) => thr,
         None => {
-            let mut idle = None;
-            core::mem::swap(&mut idle, &mut cpu.idle_thread);
-            idle.expect("no idle thread")
+            cpu.idle_thread.clone().unwrap()
         }
     }
     ;
-    Processor::context_switch(oldregs, &next.cpucontext,cpuframe);
+    Processor::context_switch(oldregs,& next.cpucontext,cpuframe);
     Processor::set_timer_ms(next.timeslice_in_ms);
 
     cpu.cur_thread = Some(next);
@@ -109,7 +112,7 @@ pub fn sched_init() {
         panic!("stop EVERYTHING");
     }
     println!(" PLEASEE 0x{:p}", unsafe {(*new_loc).interrupt_stack});
-    // Processor::set_interrupt_stack(unsafe {(*new_loc).interrupt_stack}).unwrap();
+    Processor::set_interrupt_stack(unsafe {(*new_loc).interrupt_stack}).unwrap();
 
     println!("still here");
     let idle = thread::new(

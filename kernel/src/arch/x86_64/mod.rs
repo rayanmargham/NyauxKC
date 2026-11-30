@@ -1,6 +1,6 @@
 use core::arch::naked_asm;
 #[cfg(target_arch = "x86_64")]
-use core::mem::offset_of;
+use core::{cell::UnsafeCell, mem::offset_of, ops::Sub};
 
 #[cfg(target_arch = "x86_64")]
 use alloc::{boxed::Box, sync::Arc};
@@ -103,23 +103,25 @@ impl Arch for Processor {
         }
         let meow = bytemuck::try_from_bytes_mut::<x86_64Context>(bytemuck::try_cast_slice_mut(slice).unwrap()).unwrap();
         meow.rip = entry as u64;
-        meow.rsp = stack_ptr.expose_provenance() as u64;
+        // remove 8 bytes from the pointer because sysv or something
+        // eventually push an exit function as thats where u would put the return addr
+        meow.rsp = unsafe {stack_ptr.sub(1).expose_provenance()} as u64;
         meow.cs = offset_of!(GdtTable, kernelcode) as u64;
         meow.ss = offset_of!(GdtTable, kerneldata) as u64;
         meow.rflags = 0x202;
         
     }
-    fn context_switch<T: super::ArchContext>(old_thread: Option<Arc<thread>>, new_thread: &[usize], frame: &mut T) {
+    fn context_switch<T: super::ArchContext>(old_thread: Option<Arc<thread>>, new_thread: &UnsafeCell<[usize]>, frame: &mut T) {
         let fram = unsafe {
             (frame as *mut T as *mut x86_64Context).as_mut().unwrap()
         };
         let fra = bytemuck::try_cast_slice_mut::<u8, usize>(bytemuck::bytes_of_mut(fram)).unwrap();
         if let Some(old_thr) = old_thread {
-            let bypass = unsafe{(Arc::as_ptr(&old_thr) as *mut crate::scheduler::thread).as_mut().unwrap().cpucontext.as_mut_slice()};
-            bypass.copy_from_slice(fra);
+            
+            // as long as schedlock is held its fine
+            unsafe {old_thr.cpucontext.as_mut_unchecked().copy_from_slice(fra)};
         }
-
-        fra.copy_from_slice(new_thread);
+        fra.copy_from_slice(unsafe {new_thread.as_ref_unchecked()});
         
     }
     fn is_interrupts_enabled() -> bool {
@@ -257,7 +259,7 @@ pub unsafe extern "C" fn ap_init(info: &MpInfo) -> ! {
 
     let gtab = unsafe { (*g).gdt.as_ref().unwrap() };
     ap_gdt_init(gtab);
-    // Processor::set_interrupt_stack(unsafe {(*g).interrupt_stack});
+    Processor::set_interrupt_stack(unsafe {(*g).interrupt_stack});
     idt_load();
 
     status!("cpu {}", info.processor_id);

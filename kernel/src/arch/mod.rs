@@ -1,4 +1,4 @@
-use core::ptr::null_mut;
+use core::{cell::UnsafeCell, ptr::null_mut};
 
 use alloc::{boxed::Box, sync::Arc};
 #[cfg(any(target_arch = "x86_64", target_arch = "riscv64"))]
@@ -59,7 +59,7 @@ pub trait Arch {
     fn enable_interrupts();
     fn disable_interrupts();
     fn is_interrupts_enabled() -> bool;
-    fn context_switch<T: ArchContext>(old_thread: Option<Arc<thread>>, new_thread: &[usize], frame: &mut T);
+    fn context_switch<T: ArchContext>(old_thread: Option<Arc<thread>>, new_thread: &UnsafeCell<[usize]>, frame: &mut T);
     fn Prepare_thread(slice: &mut [usize], entry: usize, stack_ptr: *mut (), user: bool);
     fn set_interrupt_stack(stack_ptr: *mut ()) -> Result<(), &'static str>;
 }
