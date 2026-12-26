@@ -16,12 +16,9 @@ NyauxKC is an unix-like operating system, the Nyaux kernel is monolithic, the ke
 - [X] VMM
 - [X] VFS + Simple RAMFS
 - [X] USTAR
+- [ ] ELF loader
 - [ ] Syscalls
 - [ ] Scheduler Support for userland threads
-- [ ] ELF loader
-
-
-
 - [ ] Port Xorg
 - [ ] Xorg twm
 - [ ] Port Wayland
