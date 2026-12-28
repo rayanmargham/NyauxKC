@@ -56,7 +56,7 @@ trait vops: Send + Sync {
     // all dentry stuff is put on the fs level
     // the callee will implement their way of dentry caching
     // based on however the fs is
-    // in case you forget rayan its like so
+    // in case you forget mia its like so
     // dentry is a solution to a problem of "how do we read directories without asking the disk everytime cause thats slow as balls"
     // you cache if say there are entries in the directory or there arent or something like that
     // it can be more complex but for nyaux for now it will be implemented as "does directory have dentries?"

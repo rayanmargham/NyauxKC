@@ -46,6 +46,7 @@ pub trait Arch {
 
     fn arch_bsp_init();
     fn arch_bootstrap(res: &Response<MpRespData>);
+    fn setup_syscalls();
     fn get_root_table() -> *mut u64;
     fn pt_init() -> (usize, usize);
     fn raw_io_in(addr: u64, byte_width: u8) -> u64;

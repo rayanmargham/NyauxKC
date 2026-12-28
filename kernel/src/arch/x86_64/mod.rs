@@ -27,6 +27,7 @@ pub mod lapic;
 pub mod pt;
 pub mod serial;
 pub mod tss;
+const EFER_MSR: u32 = 0xC0000080;
 // pub mod abi;
 
 pub trait CalibrationTimer {
@@ -251,6 +252,18 @@ impl Arch for Processor {
             println!("booting cpu {}", i.processor_id);
             i.bootstrap(ap_init, 0);
         }
+    }
+    fn setup_syscalls() {
+        let mut result = rdmsr(EFER_MSR);
+        result |= 1;
+        wrmsr(EFER_MSR, result);
+        result = rdmsr(EFER_MSR);
+        if (result & 1) == 0 {
+            panic!("its over");
+        } else {
+            println!("enabled syscall extensions");
+        }
+        todo!()
     }
 }
 pub unsafe extern "C" fn ap_init(info: &MpInfo) -> ! {

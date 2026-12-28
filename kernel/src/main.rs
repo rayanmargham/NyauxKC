@@ -15,17 +15,6 @@ pub mod vfs;
 //pub mod vfs;
 extern crate alloc;
 
-// GCC runtime helper not provided by compiler_builtins on RISC-V without Zbb.
-// ffs(v): index of lowest set bit (1-indexed), or 0 if v == 0.
-#[cfg(target_arch = "riscv64")]
-#[unsafe(no_mangle)]
-extern "C" fn __ffsdi2(v: u64) -> i32 {
-    if v == 0 {
-        0
-    } else {
-        v.trailing_zeros() as i32 + 1
-    }
-}
 use limine::request::{ModulesRequest, ExecutableAddressRequest, ExecutableCmdlineRequest, HhdmRequest, RsdpRequest};
 unsafe extern "C" {
     pub static KERNEL_START: u8;
@@ -198,6 +187,7 @@ extern "C" fn kentry() {
     println!("wassup twin");
     init_virtiogpu();
     
+    Processor::setup_syscalls();
     vfs::vfs_init();
     hcf();
 }
