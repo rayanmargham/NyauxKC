@@ -7,11 +7,11 @@ edition = "2024"
 name = "nyaux"
 
 [dependencies]
-bitflags = { version = "2.10.0", features = ["bytemuck"] }
-bytemuck = { version = "1.21", default-features = false, features = ["derive", "min_const_generics"] }
+bitflags = { version = "2.13.3", features = ["bytemuck"] }
+bytemuck = { version = "1.25", default-features = false, features = ["derive", "min_const_generics"] }
 flantermbindings = "0.1.4"
 limine = { version = "0.6.5", git = "https://github.com/robotman2412/limine-boot-rust"}
-rustc-demangle = {version = "0.1.27", default-features = false, features = ["core"] }
+rustc-demangle = {version = "0.1.28", default-features = false, features = ["core"] }
 seq-macro = "0.3.6"
 nyaux_uacpi_bindings = {git = "https://github.com/rayanmargham/nyaux_uacpi_bindings", version = '0.0.3'}
 
