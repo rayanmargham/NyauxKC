@@ -1,6 +1,6 @@
 use core::arch::naked_asm;
 #[cfg(target_arch = "x86_64")]
-use core::{cell::UnsafeCell, mem::offset_of, ops::Sub};
+use core::{cell::UnsafeCell, mem::offset_of, ops::Sub, ptr::addr_of};
 
 #[cfg(target_arch = "x86_64")]
 use alloc::{boxed::Box, sync::Arc};
@@ -18,7 +18,7 @@ use crate::{
         cpu_local, x86_64::{gdt::GdtTable, idt::x86_64Context, intel::iommu::iommu_init, lapic::lapic_init, pt::pt_init},
     }, memory::vmm::Pagemap, println, scheduler::thread,
 };
-
+pub mod syscall;
 pub mod gdt;
 pub mod hpet;
 pub mod idt;
@@ -28,6 +28,8 @@ pub mod pt;
 pub mod serial;
 pub mod tss;
 const EFER_MSR: u32 = 0xC0000080;
+const STAR_MSR: u32 = 0xC0000081;
+const LSTAR_MSR: u32 = 0xC0000082;
 // pub mod abi;
 
 pub trait CalibrationTimer {
@@ -261,9 +263,24 @@ impl Arch for Processor {
         if (result & 1) == 0 {
             panic!("its over");
         } else {
-            println!("enabled syscall extensions");
+            println!("enabled syscall extensions, wrote {result:b}");
         }
-        todo!()
+        result = rdmsr(STAR_MSR);
+        // sysret needs this
+        // load this in 63:48 of star
+        let thing = offset_of!(GdtTable, kerneldata) | 3;
+        let otherthing = offset_of!(GdtTable, kernelcode);
+        println!("offset of gdt into kernelcode is {:b}", otherthing);
+        println!("offset of gdt into kerneldata is {:b}", thing & !3);
+        result |= (thing << 48);
+        result |= (otherthing << 32);
+        wrmsr(STAR_MSR, result);
+        println!("wrote {result:b} to STAR MSR");
+        result = rdmsr(LSTAR_MSR);
+        let sysentry = syscall::syscall_entry as *const () as usize;
+        result = sysentry;
+        wrmsr(LSTAR_MSR, result);
+        println!("wrote to LSTAR with 0x{result:x} everything enabled :>");
     }
 }
 pub unsafe extern "C" fn ap_init(info: &MpInfo) -> ! {
