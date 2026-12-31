@@ -6,6 +6,7 @@ pub mod arch;
 pub mod bootstrap;
 pub mod ft;
 pub mod memory;
+pub mod elf;
 pub mod pci;
 pub mod scheduler;
 pub mod uacpi;
@@ -189,6 +190,8 @@ extern "C" fn kentry() {
     
     Processor::setup_syscalls();
     vfs::vfs_init();
+    // TEST CODE I REPEAT TEST CODE
+
     hcf();
 }
 #[cfg(not(test))]

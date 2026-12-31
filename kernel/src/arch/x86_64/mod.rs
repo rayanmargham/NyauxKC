@@ -15,7 +15,7 @@ use crate::{
 #[cfg(target_arch = "x86_64")]
 use crate::{
     arch::{
-        cpu_local, x86_64::{gdt::GdtTable, idt::x86_64Context, intel::iommu::iommu_init, lapic::lapic_init, pt::pt_init},
+        cpu_local, x86_64::{gdt::GdtTable, idt::x86_64Context, intel::iommu::iommu_init, lapic::lapic_init, pt::{pt_early_init, pagetable_init}},
     }, memory::vmm::Pagemap, println, scheduler::thread,
 };
 pub mod syscall;
@@ -114,6 +114,9 @@ impl Arch for Processor {
         meow.rflags = 0x202;
         
     }
+    fn pagetable_init(max_hhdm_phy: usize, kernelsize: usize) -> *mut u64 {
+        pagetable_init(max_hhdm_phy, kernelsize)
+    }
     fn context_switch<T: super::ArchContext>(old_thread: Option<Arc<thread>>, new_thread: &UnsafeCell<[usize]>, frame: &mut T) {
         let fram = unsafe {
             (frame as *mut T as *mut x86_64Context).as_mut().unwrap()
@@ -157,8 +160,8 @@ impl Arch for Processor {
 
         core::ptr::with_exposed_provenance_mut::<u64>((read_cr3() as usize & !0xFFF) & !(1 << 63))
     }
-    fn pt_init() -> (usize, usize) {
-        pt_init()
+    fn pt_early_init() -> (usize, usize) {
+        pt_early_init()
     }
     fn raw_io_in(addr: u64, byte_width: u8) -> u64 {
         match byte_width {

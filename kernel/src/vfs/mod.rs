@@ -15,9 +15,9 @@ pub enum v_type {
     // more when we support more bullshit
 }
 pub struct vfs {
-    v_root: Arc<RWSpinLock<vnode>>,
+    pub v_root: Arc<RWSpinLock<vnode>>,
     v_next: Option<Arc<RWSpinLock<vfs>>>,
-    v_ops: Box<dyn vfsops>,
+    pub v_ops: Box<dyn vfsops>,
 }
 trait vfsops: Send + Sync {}
 pub type vf = Arc<RWSpinLock<vfs>>;
@@ -25,7 +25,7 @@ pub type vv = Arc<RWSpinLock<vnode>>;
 pub struct vnode {
     v_type: v_type,
     v_prev_data: Option<Box<dyn vops>>, // for mounts
-    v_data: Box<dyn vops>,
+    pub v_data: Box<dyn vops>,
     v_vfs: Option<Weak<RWSpinLock<vfs>>>,
 }
 impl vnode {
@@ -46,7 +46,7 @@ pub struct vattr {
     vtype: v_type,
 }
 
-trait vops: Send + Sync {
+pub trait vops: Send + Sync {
     fn read(&self, buf: &mut [u8], offset: usize) -> isize;
     fn write(&mut self, buf: &[u8], offset: usize) -> isize;
     fn create(&mut self, vfs: Option<Weak<RWSpinLock<vfs>>>, name: &str) -> EResult<vv>; // creates a file
@@ -114,7 +114,7 @@ fn unmount(vnode: vv) -> EResult<()> {
     Ok(())
 }
 
-fn lookup(vnod: vv, path: &str) -> Option<vv> {
+pub fn lookup(vnod: vv, path: &str) -> Option<vv> {
     // TODO
     let mut a: Arc<RWSpinLock<vnode>> = vnod;
     println!("i got given path {}", path);
@@ -151,12 +151,12 @@ impl vfs {
         v.lock_write().v_vfs = Some(Arc::downgrade(&s.clone()));
         s
     }
-    fn inner_root_vnode(&self) -> vv {
+    pub fn inner_root_vnode(&self) -> vv {
         self.v_root.clone()
     }
 }
 
-static ROOTFS: Once<vf> = Once::new();
+pub static ROOTFS: Once<vf> = Once::new();
 pub fn vfs_init() {
     // init with ramfs
     ROOTFS.call_once(|| {

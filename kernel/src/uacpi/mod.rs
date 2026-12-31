@@ -24,7 +24,7 @@ use crate::{
     early_init_pagemap,
     memory::{
         slab::{slab_alloc, slab_dealloc},
-        vmm::{VMMFlags, kermap, max_hhdm_phy},
+        vmm::{VMMFlags, kermap, max_hhdm_phy_and_kernelsz},
     },
     pci::{
         pci_init, pci_read_byte, pci_read_dword, pci_read_word, pci_write_byte, pci_write_dword,
@@ -75,7 +75,7 @@ unsafe extern "C" fn uacpi_kernel_map(
     addr: uacpi_phys_addr,
     len: uacpi_size,
 ) -> *mut ::core::ffi::c_void {
-    if addr < (*max_hhdm_phy.get().unwrap()) as u64 {
+    if addr < (max_hhdm_phy_and_kernelsz.get().unwrap().0) as u64 {
         return core::ptr::with_exposed_provenance_mut::<core::ffi::c_void>(
             addr as usize + HHDM_REQUEST.response().unwrap().offset as usize,
         );
@@ -95,7 +95,7 @@ unsafe extern "C" fn uacpi_kernel_map(
 #[unsafe(no_mangle)]
 
 unsafe extern "C" fn uacpi_kernel_unmap(addr: *mut ::core::ffi::c_void, len: uacpi_size) {
-    if addr.addr() as u64 > (*max_hhdm_phy.get().unwrap()) as u64 {
+    if addr.addr() as u64 > (max_hhdm_phy_and_kernelsz.get().unwrap().0) as u64 {
         early_init_pagemap!().vmm_dealloc(addr.cast(), false);
     }
 }

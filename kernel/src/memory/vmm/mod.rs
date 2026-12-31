@@ -46,6 +46,30 @@ pub struct Pagemap {
 }
 pub static mut kermap: Option<Pagemap> = None;
 impl Pagemap {
+    fn new(
+
+    ) -> Self {
+        let z = max_hhdm_phy_and_kernelsz.get().expect("looks like your stupid mia");
+        let kernel_region = VMMRegion::new(
+        crate::KERNELADDR_REQUEST.response().unwrap().virtual_base as usize,
+        z.1,
+        VMMFlags::GLOBAL | VMMFlags::EXECUTABLE,
+    );
+    let hhdm_region = VMMRegion::new(
+        HHDM_REQUEST.response().unwrap().offset as usize,
+        z.0,
+        VMMFlags::GLOBAL | VMMFlags::EXECUTABLE | VMMFlags::WRITE,
+    );
+    let t = Processor::pagetable_init(z.0, z.1);
+    unsafe {
+        (*hhdm_region).next = Some(kernel_region);
+    }
+    Pagemap {
+        arch_page: t,
+        khead: Some(hhdm_region),
+        uhead: None
+    }
+    }
     fn calculate_region_location(
         &self,
         amount: usize,
@@ -183,9 +207,9 @@ impl Pagemap {
         }
     }
 }
-pub static max_hhdm_phy: Once<usize> = Once::new();
+pub static max_hhdm_phy_and_kernelsz: Once<(usize, usize)> = Once::new();
 pub fn vmm_init() {
-    let shit = Processor::pt_init();
+    let shit = Processor::pt_early_init();
     let kernel_region = VMMRegion::new(
         crate::KERNELADDR_REQUEST.response().unwrap().virtual_base as usize,
         shit.1,
@@ -196,7 +220,7 @@ pub fn vmm_init() {
         shit.0,
         VMMFlags::GLOBAL | VMMFlags::EXECUTABLE | VMMFlags::WRITE,
     );
-    max_hhdm_phy.call_once(|| shit.0);
+    max_hhdm_phy_and_kernelsz.call_once(|| (shit.0, shit.1));
     unsafe {
         (*hhdm_region).next = Some(kernel_region);
     }

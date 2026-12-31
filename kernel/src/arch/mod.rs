@@ -48,10 +48,12 @@ pub trait Arch {
     fn arch_bootstrap(res: &Response<MpRespData>);
     fn setup_syscalls();
     fn get_root_table() -> *mut u64;
-    fn pt_init() -> (usize, usize);
+    fn pt_early_init() -> (usize, usize);
+    fn pagetable_init(max_hhdm_phy: usize, kernelsize: usize) -> *mut u64;
     fn raw_io_in(addr: u64, byte_width: u8) -> u64;
     fn raw_io_out(addr: u64, data: u64, byte_width: u8);
     fn init_timer();
+
     fn set_timer_ms(ms: usize);
 
     fn init_cpu_local(ptr: *mut cpu_local);

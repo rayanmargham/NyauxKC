@@ -374,22 +374,64 @@ impl Pagemap {
         write_cr3(o.0.expose_provenance() as u64);
     }
 }
-pub fn pt_init() -> (usize, usize) {
-    let kernel_size = align_up(addr_of!(KERNEL_END) as u64 - addr_of!(KERNEL_START) as u64, Processor::PAGE_SIZE as u64) as usize;
-    println!("trying shit out, kernel size 0x{:x}", kernel_size);
-    let pagingresponse = PAGING_MODE_REQUEST.response().unwrap();
+pub fn pagetable_init(max_hhdm_phys: usize, kernelsize: usize) -> *mut u64 {
+let pml4 = PTENT(unsafe {
+        allocate_page()
+            .cast::<u8>()
+            .sub(HHDM_REQUEST.response().unwrap().offset as usize)
+            .cast::<u64>()
+    });
 
-    match pagingresponse.mode {
-        PagingMode::X86_64_4LVL => {
-            println!("Booted with 4-lvl paging")
-        }
-        PagingMode::X86_64_5LVL => {
-            println!("Booted with 5-lvl paging");
-        }
-        _ => {
-            println!("unknown paging level we booted at");
+    let kaddrv = KERNELADDR_REQUEST.response().unwrap().virtual_base as usize;
+    let kaddrp = KERNELADDR_REQUEST.response().unwrap().physical_base as usize;
+    for i in (0..kernelsize).step_by(Processor::PAGE_SIZE) {
+        //println!("virtual address to map of kernel 0x{:x}", i);
+        pml4.map4kib(
+            (kaddrv + i) as u64,
+            (kaddrp + i) as u64,
+            PT::GLOBAL | PT::PRESENT | PT::WRITE,
+        )
+        .unwrap();
+    }
+    let mut memmap_fb_info: (usize, usize) = (0, 0);
+    if let Some(memap_res) = MEMMAP_REQUEST.response() {
+        for i in memap_res.entries() {
+            match i.type_ {
+                limine::memmap::MEMMAP_MAPPED_RESERVED
+                | limine::memmap::MEMMAP_USABLE
+                | limine::memmap::MEMMAP_BOOTLOADER_RECLAIMABLE
+                | limine::memmap::MEMMAP_EXECUTABLE_AND_MODULES
+                | limine::memmap::MEMMAP_ACPI_NVS
+                | limine::memmap::MEMMAP_ACPI_RECLAIMABLE => {
+                }
+                limine::memmap::MEMMAP_FRAMEBUFFER => {
+                    memmap_fb_info = (i.base as usize, i.length as usize);
+                }
+                _ => {}
+            }
         }
     }
+    for i in (0..max_hhdm_phys).step_by(Processor::PAGE_SIZE) {
+        let flags = {
+            if i >= memmap_fb_info.0 && i < (memmap_fb_info.0 + memmap_fb_info.1) {
+                PT::GLOBAL | PT::PRESENT | PT::WRITE | PT::NEXEC | PT::PAT | PT::PWT
+            } else {
+                PT::GLOBAL | PT::PRESENT | PT::WRITE
+            }
+        };
+        pml4.map4kib(
+            HHDM_REQUEST.response().unwrap().offset + (i as u64),
+            i as u64,
+            flags,
+        )
+        .unwrap();
+    }
+    pml4.0
+}
+pub fn pt_early_init() -> (usize, usize) {
+    let kernel_size = align_up(addr_of!(KERNEL_END) as u64 - addr_of!(KERNEL_START) as u64, Processor::PAGE_SIZE as u64) as usize;
+    println!("kernel size 0x{:x}", kernel_size);
+
     let limine_pml4 = PTENT(core::ptr::without_provenance_mut(
         (read_cr3() as usize & !0xFFF) & !(1 << 63),
     ));
@@ -398,6 +440,7 @@ pub fn pt_init() -> (usize, usize) {
         "got physical address {:p}",
         limine_pml4.get_table(0xffffffff80015000, false).unwrap().0
     );
+    // TODO deallocate the limine page tables for early init
     let pml4 = PTENT(unsafe {
         allocate_page()
             .cast::<u8>()
