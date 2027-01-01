@@ -40,9 +40,10 @@ macro_rules! octal_to_num {
 }
 pub fn load_ramfs_with_ustar_tar() {
     if modules!().is_none() {
-        panic!(
-            "Nyaux Requires an initramfs. Please check the README.MD for how the intiramfs should be given to Nyaux."
-        )
+        println!(
+            "WARNING: Nyaux Requires an initramfs. Without it the kernel does not have anything to load into the ramfs file system"
+        );
+        return;
     }
 
     let possibletar = {
@@ -69,7 +70,7 @@ pub fn load_ramfs_with_ustar_tar() {
         let inc = oo + size_of::<ustar_inode>();
 
         ptr = &ptr[inc..(d.len() - c) as usize];
-        if &ptr[..1024].iter().sum::<u8>() == &0 { // end of USTAR is dedicated by two blocks of 512 size of zeros, just directly skip this
+        if ptr[..1024].iter().all(|b| *b == 0) { // end of USTAR is dedicated by two blocks of 512 size of zeros, just directly skip this
             break;
         }
         c += inc;
@@ -117,12 +118,12 @@ fn transmute_to_ramfs(ptr: &[u8], fs: vv) -> usize{
                         println!("creating file");
                         drop(meow);
                         let mut c = cur_node.lock_write();
-                        c.v_data.create(pp, i).unwrap();
+                        let  f = c.v_data.create(pp, i).unwrap();
                         println!("{}", fz);
                         if fz == 0 {
                             panic!("?"); // idk if ustar can have empty files but... we'll see yk! JARONA
                         }
-                        c.v_data.write(&ptr[..fz], 0);
+                        f.lock_write().v_data.write(&ptr[size_of::<ustar_inode>()..fz], 0);
                         
                     }
                     ustar_dir => {

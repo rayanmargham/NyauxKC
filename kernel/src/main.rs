@@ -44,7 +44,7 @@ use crate::ft::init_terminal;
 use crate::memory::ALLOCATER;
 use crate::memory::pmm::{self, allocate_page, deallocate_page};
 use crate::memory::slab::{slab_alloc, slab_dealloc};
-use crate::memory::vmm::{self, VMMFlags, kermap};
+use crate::memory::vmm::{self, Pagemap, VMMFlags, kermap};
 use crate::scheduler::sched_init;
 use crate::uacpi::init_uacpi;
 use crate::virtio::init_virtiogpu;
@@ -191,7 +191,9 @@ extern "C" fn kentry() {
     Processor::setup_syscalls();
     vfs::vfs_init();
     // TEST CODE I REPEAT TEST CODE
-
+    // please dont explode please dont explode
+    let mut p = Pagemap::new();
+    p.load_elf_into_pagemap_with_path("/test").unwrap();
     hcf();
 }
 #[cfg(not(test))]

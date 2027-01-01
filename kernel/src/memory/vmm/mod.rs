@@ -46,7 +46,7 @@ pub struct Pagemap {
 }
 pub static mut kermap: Option<Pagemap> = None;
 impl Pagemap {
-    fn new(
+    pub fn new(
 
     ) -> Self {
         let z = max_hhdm_phy_and_kernelsz.get().expect("looks like your stupid mia");

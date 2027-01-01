@@ -19,7 +19,7 @@ pub struct vfs {
     v_next: Option<Arc<RWSpinLock<vfs>>>,
     pub v_ops: Box<dyn vfsops>,
 }
-trait vfsops: Send + Sync {}
+pub trait vfsops: Send + Sync {}
 pub type vf = Arc<RWSpinLock<vfs>>;
 pub type vv = Arc<RWSpinLock<vnode>>;
 pub struct vnode {
@@ -132,6 +132,7 @@ pub fn lookup(vnod: vv, path: &str) -> Option<vv> {
                 a = f;
             }
             None => {
+                println!("not found lmao");
                 return None;
                 
             }

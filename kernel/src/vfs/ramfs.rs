@@ -69,6 +69,7 @@ impl vops for ramfsfile {
         // offset = 5
         // self.buf.len = 6
         // buf.len = 2
+        println!("writing?");
         if offset + buf.len() > self.buf.len() {
             self.buf.resize(offset + buf.len(), 0);
         }

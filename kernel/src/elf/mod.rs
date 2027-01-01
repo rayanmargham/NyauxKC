@@ -1,7 +1,8 @@
-use alloc::vec::{self, Vec};
+use alloc::vec::Vec;
+use alloc::vec;
 use bytemuck::{Pod, Zeroable};
 
-use crate::{memory::vmm::Pagemap, vfs::{ROOTFS, lookup}};
+use crate::{memory::vmm::Pagemap, println, vfs::{ROOTFS, lookup}};
 
 type Elf64_Addr = u64;
 type Elf64_Half = u16;
@@ -31,11 +32,15 @@ struct elf_ehdr {
 impl Pagemap {
     pub fn load_elf_into_pagemap_with_path(&mut self, path: &str) -> Result<(), &'static str>{
         let v = ROOTFS.get().unwrap().lock_read();
-        let elf_vnode = lookup(v.inner_root_vnode(), path).ok_or("no elf")?;
+        let innervnode = v.inner_root_vnode();
+        drop(v);
+        let elf_vnode = lookup(innervnode, path).ok_or("no elf")?;
         let l = elf_vnode.lock_read();
-        let mut elf_hdr_bytes = Vec::with_capacity(size_of::<elf_ehdr>());
-        l.v_data.read(&mut elf_hdr_bytes, 0);
+        let mut elf_hdr_bytes = vec![0; size_of::<elf_ehdr>()];
+        let bytes_read = l.v_data.read(&mut elf_hdr_bytes[0..size_of::<elf_ehdr>()], 0);
+        println!("{}", bytes_read);
         let elf_ehdr = bytemuck::from_bytes::<elf_ehdr>(&elf_hdr_bytes);
+        println!("found {:?} in elf", &elf_ehdr.e_ident[0..4]);
         todo!()
     }
 }
